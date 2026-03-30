@@ -1,0 +1,11 @@
+# មិនឲ្យ Push របស់ធំៗ និង File ផ្ទុក Key សម្ងាត់
+node_modules
+**/node_modules/
+.env
+**/.env
+.env.*
+
+# មិនឲ្យ Push Folder Build ចាស់ៗ
+dist
+**/dist/
+.DS_Store
