@@ -5,6 +5,7 @@ const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
 const admin = require('firebase-admin');
 const fs = require('fs');
+const bcrypt = require('bcryptjs'); // ថែមថ្មី៖ សម្រាប់បំប្លែង Password ឲ្យមានសុវត្ថិភាព
 
 const app = express();
 app.use(cors());
@@ -21,7 +22,6 @@ cloudinary.config({
 let privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
 if (privateKey) {
-  // សម្អាតសញ្ញា " ខាងដើមនិងចុង (បើមាន) ហើយបំប្លែង \n ទៅជាការចុះបន្ទាត់ពិតប្រាកដ
   privateKey = privateKey.replace(/^"|"$/g, '').replace(/\\n/g, '\n');
 }
 
@@ -37,9 +37,90 @@ const db = admin.firestore();
 // ៣. កំណត់ Multer សម្រាប់ទទួល File
 const upload = multer({ dest: 'uploads/' });
 
-// ---------------------------------------------------------
-// ៤. API សម្រាប់បញ្ជូលទំនិញថ្មី (POST)
-// ---------------------------------------------------------
+// =========================================================
+// API សម្រាប់ការគ្រប់គ្រងគណនី (Authentication) - ថ្មី!
+// =========================================================
+
+// ១. API សម្រាប់បង្កើតគណនី (Register)
+app.post('/api/register', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({ error: 'សូមបំពេញឈ្មោះ និងលេខសម្ងាត់ឲ្យបានគ្រប់គ្រាន់!' });
+    }
+
+    // ឆែកមើលថាតើ Username នេះមានគេប្រើហើយឬនៅ?
+    const adminsRef = db.collection('admins');
+    const snapshot = await adminsRef.where('username', '==', username).get();
+    
+    if (!snapshot.empty) {
+      return res.status(400).json({ error: 'ឈ្មោះអ្នកប្រើប្រាស់នេះមានរួចហើយ! សូមជ្រើសរើសឈ្មោះផ្សេង។' });
+    }
+
+    // បំប្លែង (Hash) Password ឲ្យមានសុវត្ថិភាព មុននឹងរក្សាទុកក្នុង Database
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // រក្សាទុកចូល Firebase Collection: 'admins'
+    await adminsRef.add({
+      username: username,
+      password: hashedPassword, // រក្សាទុកលេខកូដដែលបំប្លែងរួច
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    res.status(201).json({ message: 'បង្កើតគណនីបានជោគជ័យ!' });
+  } catch (error) {
+    console.error('Register Error:', error);
+    res.status(500).json({ error: 'មានបញ្ហាក្នុងការបង្កើតគណនី!' });
+  }
+});
+
+// ២. API សម្រាប់ចូលគណនី (Login)
+app.post('/api/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({ error: 'សូមបំពេញឈ្មោះ និងលេខសម្ងាត់!' });
+    }
+
+    // ស្វែងរកគណនីតាម Username
+    const adminsRef = db.collection('admins');
+    const snapshot = await adminsRef.where('username', '==', username).get();
+
+    if (snapshot.empty) {
+      return res.status(401).json({ error: 'មិនមានឈ្មោះអ្នកប្រើប្រាស់នេះទេ!' });
+    }
+
+    // យកទិន្នន័យគណនីដែលរកឃើញមកពិនិត្យ
+    let adminData;
+    snapshot.forEach(doc => { adminData = { id: doc.id, ...doc.data() }; });
+
+    // ផ្ទៀងផ្ទាត់ Password ដែលវាយបញ្ចូល ជាមួយ Password ក្នុង Database
+    const isMatch = await bcrypt.compare(password, adminData.password);
+
+    if (!isMatch) {
+      return res.status(401).json({ error: 'លេខសម្ងាត់មិនត្រឹមត្រូវទេ!' });
+    }
+
+    // បើត្រូវទាំងអស់ អនុញ្ញាតឲ្យ Login ជោគជ័យ
+    res.status(200).json({ 
+      message: 'ចូលគណនីបានជោគជ័យ!', 
+      user: { id: adminData.id, username: adminData.username } 
+    });
+
+  } catch (error) {
+    console.error('Login Error:', error);
+    res.status(500).json({ error: 'មានបញ្ហាក្នុងការចូលគណនី!' });
+  }
+});
+
+
+// =========================================================
+// API សម្រាប់ការគ្រប់គ្រងទំនិញ (Products) - ទុកដូចដើម
+// =========================================================
+
 app.post('/api/products', upload.fields([
   { name: 'mainImage', maxCount: 1 }, 
   { name: 'detailImages', maxCount: 10 }
@@ -50,7 +131,6 @@ app.post('/api/products', upload.fields([
     let mainImageUrl = '';
     let detailImageUrls = [];
 
-    // បើមានរូប Profile បញ្ចូលទៅ Cloudinary
     if (req.files && req.files['mainImage']) {
       const file = req.files['mainImage'][0];
       const result = await cloudinary.uploader.upload(file.path, { folder: 'products' });
@@ -58,7 +138,6 @@ app.post('/api/products', upload.fields([
       fs.unlinkSync(file.path); 
     }
 
-    // បើមានរូប Detail បញ្ចូលទៅ Cloudinary ម្តងមួយៗ
     if (req.files && req.files['detailImages']) {
       for (const file of req.files['detailImages']) {
         const result = await cloudinary.uploader.upload(file.path, { folder: 'products' });
@@ -67,7 +146,6 @@ app.post('/api/products', upload.fields([
       }
     }
 
-    // រក្សាទុកទិន្នន័យចូល Firebase
     const productRef = db.collection('products').doc();
     await productRef.set({
       id: productRef.id,
@@ -88,15 +166,11 @@ app.post('/api/products', upload.fields([
   }
 });
 
-// ---------------------------------------------------------
-// ៥. API សម្រាប់ទាញយកបញ្ជីទំនិញទាំងអស់ (GET - អាប់ដេតថ្មី)
-// ---------------------------------------------------------
 app.get('/api/products', async (req, res) => {
   try {
     const snapshot = await db.collection('products').get();
     let products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     
-    // តម្រៀបទិន្នន័យ (ទំនិញថ្មីមកមុន) ដោយប្រើ JavaScript
     products.sort((a, b) => {
       const dateA = a.createdAt ? a.createdAt.toDate() : new Date(0);
       const dateB = b.createdAt ? b.createdAt.toDate() : new Date(0);
@@ -110,9 +184,6 @@ app.get('/api/products', async (req, res) => {
   }
 });
 
-// ---------------------------------------------------------
-// ៦. API សម្រាប់អាប់ដេតស្ថានភាពទំនិញ (PATCH)
-// ---------------------------------------------------------
 app.patch('/api/products/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
@@ -124,9 +195,6 @@ app.patch('/api/products/:id/status', async (req, res) => {
   }
 });
 
-// ---------------------------------------------------------
-// ៧. API សម្រាប់កែប្រែទំនិញ (PUT - អាប់ដេតថ្មី)
-// ---------------------------------------------------------
 app.put('/api/products/:id', upload.fields([
   { name: 'mainImage', maxCount: 1 }, 
   { name: 'detailImages', maxCount: 10 }
@@ -143,7 +211,6 @@ app.put('/api/products/:id', upload.fields([
     }
     const oldData = doc.data();
 
-    // រៀបចំទិន្នន័យសម្រាប់អាប់ដេត
     const updateData = {
       name,
       price: Number(price),
@@ -153,25 +220,20 @@ app.put('/api/products/:id', upload.fields([
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     };
 
-    // --- ១. គ្រប់គ្រងរូបភាព Main ---
     if (req.files && req.files['mainImage']) {
-      // បើមានរើសរូបថ្មី -> Upload រូបថ្មី
       const file = req.files['mainImage'][0];
       const result = await cloudinary.uploader.upload(file.path, { folder: 'products' });
       updateData.mainImage = result.secure_url;
       fs.unlinkSync(file.path); 
       
-      // លុបរូបចាស់ចេញពី Cloudinary
       if (oldData.mainImage) {
         const publicId = oldData.mainImage.split('/').pop().split('.')[0];
         await cloudinary.uploader.destroy(`products/${publicId}`).catch(console.error);
       }
     } else {
-      // ប្រើរូបចាស់
       updateData.mainImage = existingMainImage || oldData.mainImage;
     }
 
-    // --- ២. គ្រប់គ្រងរូបភាព Detail ---
     let detailImageUrls = [];
     let retainedDetailImages = [];
     
@@ -180,14 +242,12 @@ app.put('/api/products/:id', upload.fields([
       detailImageUrls = [...retainedDetailImages];
     }
 
-    // លុបរូបចាស់ដែលត្រូវបានលុបចេញពី Gallery ចេញពី Cloudinary 
     const imagesToDelete = (oldData.detailImages || []).filter(img => !retainedDetailImages.includes(img));
     for (const imgUrl of imagesToDelete) {
       const publicId = imgUrl.split('/').pop().split('.')[0];
       await cloudinary.uploader.destroy(`products/${publicId}`).catch(console.error);
     }
 
-    // Upload រូប Detail ថ្មីៗបន្ថែម
     if (req.files && req.files['detailImages']) {
       for (const file of req.files['detailImages']) {
         const result = await cloudinary.uploader.upload(file.path, { folder: 'products' });
@@ -198,7 +258,6 @@ app.put('/api/products/:id', upload.fields([
     
     updateData.detailImages = detailImageUrls;
 
-    // Save ចូល Firebase
     await productRef.update(updateData);
 
     res.status(200).json({ message: 'កែប្រែទំនិញបានជោគជ័យ!' });
@@ -208,9 +267,6 @@ app.put('/api/products/:id', upload.fields([
   }
 });
 
-// ---------------------------------------------------------
-// ៨. API សម្រាប់លុបទំនិញ (DELETE - អាប់ដេតថ្មី Smart Delete)
-// ---------------------------------------------------------
 app.delete('/api/products/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -223,16 +279,13 @@ app.delete('/api/products/:id', async (req, res) => {
     
     const productData = doc.data();
 
-    // ១. លុបទិន្នន័យពី Firestore សិន
     await productRef.delete();
 
-    // ២. លុបរូប Main ពី Cloudinary
     if (productData.mainImage) {
         const publicId = productData.mainImage.split('/').pop().split('.')[0];
         await cloudinary.uploader.destroy(`products/${publicId}`).catch(console.error);
     }
     
-    // ៣. លុបរូប Detail ទាំងអស់ពី Cloudinary
     if (productData.detailImages && productData.detailImages.length > 0) {
         for (const imgUrl of productData.detailImages) {
             const publicId = imgUrl.split('/').pop().split('.')[0];

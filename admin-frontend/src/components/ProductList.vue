@@ -137,7 +137,7 @@ const fetchProducts = async () => {
   isLoading.value = true;
   products.value = [];
   try {
-    const response = await axios.get('http://localhost:5000/api/products');
+    const response = await axios.get('/api/products');
     products.value = response.data.map(product => ({...product, currentGalleryIndex: -1}));
   } catch (error) {
     console.error('Error fetching products:', error);
@@ -171,7 +171,7 @@ const toggleStatus = async (product) => {
   product.status = newStatus; 
 
   try {
-    await axios.patch(`http://localhost:5000/api/products/${product.id}/status`, { status: newStatus });
+    await axios.patch(`/api/products/${product.id}/status`, { status: newStatus });
   } catch (error) {
     console.error('Error updating status:', error);
     product.status = oldStatus; 
@@ -206,7 +206,7 @@ const confirmDelete = async () => {
     errorOnDelete.value = false;
     
     try {
-        await axios.delete(`http://localhost:5000/api/products/${deleteModal.productId}`);
+        await axios.delete(`/api/products/${deleteModal.productId}`);
         products.value = products.value.filter(p => p.id !== deleteModal.productId);
         
         isLoadingOnDelete.value = false;

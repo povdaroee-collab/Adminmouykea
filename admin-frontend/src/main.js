@@ -5,6 +5,6 @@ import App from './App.vue'
 import axios from 'axios'
 
 // កំណត់ API Base URL តែមួយគត់
-axios.defaults.baseURL = 'http://localhost:5000';
+axios.defaults.baseURL = 'https://adminmouykea.onrender.com';
 
 createApp(App).mount('#app')

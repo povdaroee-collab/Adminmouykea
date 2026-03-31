@@ -1,22 +1,30 @@
 <template>
-  <div class="flex h-screen bg-[#F8FAFC] font-khmer text-slate-800">
+  <Auth v-if="!isAuthenticated" @login-success="onLoginSuccess" />
+
+  <div v-else class="flex h-screen bg-[#F8FAFC] font-khmer text-slate-800">
     
     <aside class="w-[280px] bg-white border-r border-slate-100 hidden md:flex flex-col shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-10 relative">
-      <div class="p-8 pb-6 flex items-center gap-4">
-        <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-indigo-200">
-          A
+      <div class="p-8 pb-6 flex flex-col gap-4">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-indigo-200">
+            A
+            </div>
+            <div>
+            <h1 class="text-xl font-bold text-slate-800 leading-tight">Admin</h1>
+            <p class="text-xs text-slate-400 font-medium tracking-wider">PORTAL</p>
+            </div>
         </div>
-        <div>
-          <h1 class="text-xl font-bold text-slate-800 leading-tight">Admin</h1>
-          <p class="text-xs text-slate-400 font-medium tracking-wider">PORTAL</p>
-        </div>
+        <button @click="logout" class="mt-2 flex items-center justify-center gap-2 w-full py-2 bg-rose-50 text-rose-600 rounded-xl text-sm font-bold hover:bg-rose-100 transition-colors shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            ចាកចេញពីគណនី
+        </button>
       </div>
       <div class="px-6 flex-1 overflow-y-auto mt-4">
         <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-4 pl-2">Menu</p>
         <nav class="space-y-2">
           
-          <a href="#" @click.prevent="currentPage = 'add'" 
-             :class="currentPage === 'add' ? 'bg-indigo-50 text-indigo-700 shadow-sm shadow-indigo-100/50' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'"
+          <a href="#" @click.prevent="showAddPage" 
+             :class="isAddOrEditPage ? 'bg-indigo-50 text-indigo-700 shadow-sm shadow-indigo-100/50' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'"
              class="flex items-center gap-3 px-4 py-3.5 rounded-2xl font-semibold transition-all">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
             {{ editingId ? 'កំពុងកែប្រែទំនិញ' : 'បញ្ចូលទំនិញថ្មី' }}
@@ -35,9 +43,14 @@
 
     <main class="flex-1 overflow-y-auto pb-28 md:pb-12 relative px-4 md:px-8 pt-8">
       
-      <header class="md:hidden flex items-center gap-3 mb-6 px-2">
-        <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white font-bold shadow-md">A</div>
-        <h1 class="text-xl font-bold text-slate-800">Admin Portal</h1>
+      <header class="md:hidden flex items-center justify-between mb-6 px-2 sticky top-0 bg-[#F8FAFC] z-10 py-2">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white font-bold shadow-md">A</div>
+            <h1 class="text-xl font-bold text-slate-800">Admin</h1>
+        </div>
+        <button @click="logout" class="p-2.5 bg-rose-50 text-rose-600 rounded-xl font-bold hover:bg-rose-100 transition-colors shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+        </button>
       </header>
 
       <div class="max-w-6xl mx-auto">
@@ -49,7 +62,7 @@
               <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight">{{ editingId ? 'កែប្រែទំនិញ' : 'បន្ថែមទំនិញថ្មី' }}</h2>
               <p class="text-slate-500 mt-2 text-sm md:text-base">{{ editingId ? 'លោកគ្រូអាចកែប្រែព័ត៌មាន និងរូបភាពទំនិញខាងក្រោម។' : 'សូមបំពេញព័ត៌មាន និងបញ្ចូលរូបភាពទំនិញឲ្យបានត្រឹមត្រូវ។' }}</p>
             </div>
-            <button v-if="editingId" @click="cancelEdit" class="px-4 py-2 rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-all border border-slate-200">
+            <button v-if="editingId" @click="cancelEdit" class="px-4 py-2 rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-all border border-slate-200 shadow-sm">
               បោះបង់ការកែប្រែ
             </button>
           </div>
@@ -106,7 +119,7 @@
                   <span class="text-xs text-slate-400 mt-1">សម្រាប់បង្ហាញជា Cover</span>
                 </div>
                 <div v-else class="relative h-56 p-2 border border-slate-200 rounded-3xl bg-slate-50 group">
-                  <img :src="mainImagePreview" class="w-full h-full object-cover rounded-2xl" />
+                  <img :src="mainImagePreview" class="w-full h-full object-cover rounded-2xl shadow-sm" />
                   <button type="button" @click.stop="removeMainImage" class="absolute top-4 right-4 bg-white/90 backdrop-blur text-rose-600 p-2 rounded-xl shadow-sm hover:bg-rose-50 hover:scale-105 transition-all"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                 </div>
                 <input ref="mainFileInput" type="file" class="hidden" @change="handleMainUpload" accept="image/*" :required="!editingId && !mainImagePreview">
@@ -131,14 +144,14 @@
             </div>
 
             <div class="pt-8">
-              <button type="submit" :disabled="isLoading" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-4 px-6 rounded-2xl transition-all shadow-[0_8px_20px_rgba(79,70,229,0.25)] flex justify-center items-center gap-3 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed">
+              <button type="submit" :disabled="isLoading" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-4 px-6 rounded-2xl transition-all shadow-[0_8px_20px_rgba(79,70,229,0.25)] hover:shadow-[0_12px_25px_rgba(79,70,229,0.35)] flex justify-center items-center gap-3 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed">
                 <svg v-if="isLoading" class="animate-spin h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                 <span class="text-lg tracking-wide">{{ isLoading ? 'កំពុងរក្សាទុក...' : (editingId ? 'រក្សាទុកការកែប្រែ' : 'រក្សាទុកទិន្នន័យទំនិញ') }}</span>
               </button>
             </div>
           </form>
 
-          <div v-if="message" :class="isSuccess ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'" class="mt-6 p-4 border rounded-2xl flex items-center gap-3 font-bold text-sm transition-all animate-fade-in">
+          <div v-if="message" :class="isSuccess ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'" class="mt-6 p-4 border rounded-2xl flex items-center gap-3 font-bold text-sm transition-all animate-fade-in shadow-sm">
             {{ message }}
           </div>
         </div>
@@ -152,8 +165,9 @@
     
     <div class="md:hidden fixed bottom-6 left-4 right-4 z-50 pointer-events-none">
       <nav class="bg-white/90 backdrop-blur-lg rounded-2xl shadow-2xl border border-slate-100 p-2 flex justify-around items-center pointer-events-auto">
-        <button @click="currentPage = 'add'" :class="currentPage === 'add' ? 'text-indigo-600' : 'text-slate-400'" class="p-3 transition-colors">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+        <button @click="showAddPage" :class="isAddOrEditPage ? 'text-indigo-600' : 'text-slate-400'" class="p-3 transition-colors relative">
+           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+           <span v-if="editingId" class="absolute top-1 right-1 flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span></span>
         </button>
         <button @click="currentPage = 'list'" :class="currentPage === 'list' ? 'text-indigo-600' : 'text-slate-400'" class="p-3 transition-colors">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
@@ -165,13 +179,42 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import axios from 'axios';
+import Auth from './components/Auth.vue';
 import ProductList from './components/ProductList.vue';
 
-// គ្រប់គ្រង Page និង ស្ថានភាពកែប្រែ
+// --- ការគ្រប់គ្រង Authentication (Login/Logout) ---
+const isAuthenticated = ref(false); 
+
+// នៅពេល Component Auth បញ្ជូនសញ្ញាថា Login ជោគជ័យ
+const onLoginSuccess = (userData) => {
+    isAuthenticated.value = true;
+    localStorage.setItem('admin_auth', 'true');
+};
+
+const logout = () => {
+    if(confirm('តើលោកគ្រូពិតជាចង់ចាកចេញពីគណនីមែនទេ?')) {
+        isAuthenticated.value = false;
+        localStorage.removeItem('admin_auth');
+        // Reset state ទៅដើមវិញ
+        currentPage.value = 'add';
+        resetForm();
+    }
+}
+
+// ឆែកមើលពេលបើក Web ថាតើធ្លាប់ Login ហើយឬនៅ
+onMounted(() => {
+    if (localStorage.getItem('admin_auth') === 'true') {
+        isAuthenticated.value = true;
+    }
+});
+
+
+// --- ការគ្រប់គ្រង Page និង Form ---
 const currentPage = ref('add'); 
-const editingId = ref(null); // ប្រសិនបើមាន ID មានន័យថាកំពុង Edit
+const editingId = ref(null); 
+const isAddOrEditPage = computed(() => currentPage.value === 'add' || editingId.value !== null);
 
 const product = reactive({ name: '', price: '', description: '', status: 'មានស្តុក' });
 const currency = ref('KHR'); 
@@ -187,22 +230,25 @@ const detailImageFiles = ref([]);
 const detailImagePreviews = ref([]);
 const detailFileInput = ref(null);
 
-// --- មុខងារ Reset និង បោះបង់ការកែប្រែ ---
 const resetForm = () => {
   product.name = ''; product.price = ''; product.description = ''; product.status = 'មានស្តុក';
   currency.value = 'KHR';
   removeMainImage();
   detailImageFiles.value = [];
   detailImagePreviews.value = [];
-  editingId.value = null; // លុបស្ថានភាព Edit
+  editingId.value = null; 
 };
+
+const showAddPage = () => {
+    resetForm();
+    currentPage.value = 'add';
+}
 
 const cancelEdit = () => {
   resetForm();
-  currentPage.value = 'list'; // ត្រលប់ទៅទំព័របញ្ជីវិញ
+  currentPage.value = 'list'; 
 };
 
-// --- មុខងារចាប់ផ្តើមកែប្រែ (ទទួលទិន្នន័យពី ProductList) ---
 const startEdit = (productData) => {
   editingId.value = productData.id;
   product.name = productData.name;
@@ -217,10 +263,10 @@ const startEdit = (productData) => {
   mainImageFile.value = null;
   detailImageFiles.value = [];
   
-  currentPage.value = 'add'; // លោតទៅផ្ទាំង Form
+  currentPage.value = 'add'; 
 };
 
-// --- មុខងារ Upload រូបភាព ---
+// --- ការ Upload រូបភាព ---
 const triggerMainFile = () => mainFileInput.value.click();
 const handleMainUpload = (event) => {
   const file = event.target.files[0];
@@ -249,17 +295,15 @@ const handleDetailUpload = (event) => {
   if (detailFileInput.value) detailFileInput.value.value = '';
 };
 const removeDetailImage = (index) => {
-  // បើកំពុងកែប្រែ ហើយរូបដែលលុបជារូបចាស់ (Link ពី Cloudinary)
   if (editingId.value && !detailImagePreviews.value[index].startsWith('data:image')) {
       detailImagePreviews.value.splice(index, 1);
   } else {
-      // បើជារូបទើប Upload ថ្មីៗ
       detailImageFiles.value.splice(index, 1);
       detailImagePreviews.value.splice(index, 1);
   }
 };
 
-// --- មុខងារ Submit (វៃឆ្លាត៖ ស្គាល់រវាង បន្ថែមថ្មី និង កែប្រែ) ---
+// --- ការបញ្ជូនទិន្នន័យ (លុប localhost ចេញហើយ) ---
 const submitProduct = async () => {
   isLoading.value = true;
   message.value = '';
@@ -271,18 +315,14 @@ const submitProduct = async () => {
   formData.append('description', product.description);
   formData.append('status', product.status);
   
-  // រូបភាព Main
   if (mainImageFile.value) {
       formData.append('mainImage', mainImageFile.value);
   } else if (editingId.value && mainImagePreview.value) {
-      // ទុកប្រាប់ Backend ឲ្យរក្សារូបចាស់ពេលអត់មាន Upload រូបថ្មី
       formData.append('existingMainImage', mainImagePreview.value);
   }
   
-  // រូបភាព Detail (រូបថ្មីៗ)
   detailImageFiles.value.forEach(file => formData.append('detailImages', file));
 
-  // រូបភាព Detail ចាស់ៗដែលមិនត្រូវបានលុប
   if (editingId.value) {
       const existingDetails = detailImagePreviews.value.filter(p => p && !p.startsWith('data:image'));
       formData.append('existingDetailImages', JSON.stringify(existingDetails));
@@ -290,14 +330,13 @@ const submitProduct = async () => {
 
   try {
     let response;
-    // បើសិនជាមាន ID គឺយើងបាញ់ API សម្រាប់ Update (PUT)
+    // ប្រើ Relative URL (/api/...)
     if (editingId.value) {
-        response = await axios.put(`http://localhost:5000/api/products/${editingId.value}`, formData, {
+        response = await axios.put(`/api/products/${editingId.value}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
     } else {
-        // បើអត់មាន ID គឺបាញ់ API បន្ថែមថ្មី (POST)
-        response = await axios.post('http://localhost:5000/api/products', formData, {
+        response = await axios.post('/api/products', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
     }
@@ -314,7 +353,7 @@ const submitProduct = async () => {
   } catch (error) {
     console.error(error);
     isSuccess.value = false;
-    message.value = 'មានបញ្ហាក្នុងការរក្សាទុកទិន្នន័យ! សូមពិនិត្យមើល Backend របស់អ្នក។';
+    message.value = 'មានបញ្ហាក្នុងការរក្សាទុកទិន្នន័យ! សូមពិនិត្យមើលសេវាអ៊ីនធឺណិត។';
   } finally {
     isLoading.value = false;
   }
